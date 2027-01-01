@@ -1,0 +1,4 @@
+apiVersion: v2
+name: secret-store
+description: Lets External Secrets read AWS Secrets Manager. A chart of its own because its kind must exist first.
+version: 1.0.0

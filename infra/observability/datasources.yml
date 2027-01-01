@@ -1,0 +1,15 @@
+apiVersion: 1
+datasources:
+  - { name: Prometheus, uid: prometheus, type: prometheus, url: 'http://prometheus:9090', isDefault: true }
+  - name: Loki
+    uid: loki
+    type: loki
+    url: http://loki:3100
+    jsonData:
+      derivedFields: # from a log line to its trace
+        - { name: trace, datasourceUid: tempo, matcherRegex: '\b([0-9a-f]{32})\b', url: '$${__value.raw}' }
+  - name: Tempo
+    uid: tempo
+    type: tempo
+    url: http://tempo:3200
+    jsonData: { tracesToLogsV2: { datasourceUid: loki, filterByTraceID: true } }

@@ -1,0 +1,8 @@
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata: { name: aws-secrets-manager }
+spec:
+  provider:
+    aws: { service: SecretsManager, region: {{ .Values.region }} }     # signs in as the pod's own IAM role
+  conditions:
+    - namespaces: [dishdash]

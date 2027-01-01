@@ -1,0 +1,32 @@
+spring:
+  application.name: media-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8088}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+dishdash:
+  database: media
+  security.public-paths:            # both answer only signed addresses or public files, and only with STORAGE_PROVIDER=dev
+    - /files/**
+    - /api/v1/uploads/local
+    - /api/v1/uploads/local/file
+  storage:
+    provider: ${STORAGE_PROVIDER:dev}          # dev: a folder on this machine. s3: Amazon S3 or anything compatible
+    upload-dir: ${UPLOAD_DIR:.uploads}
+    signing-secret: ${INTERNAL_AUTH_SECRET:dev-only-internal-secret-change-me-0123456789}
+    bucket: ${S3_BUCKET:}
+    region: ${S3_REGION:ap-south-1}
+    endpoint: ${S3_ENDPOINT:}                  # only for other providers (R2, MinIO)
+    access-key-id: ${S3_ACCESS_KEY_ID:}        # leave both empty on AWS: the pod's IAM role is used
+    secret-access-key: ${S3_SECRET_ACCESS_KEY:}
+    force-path-style: ${S3_FORCE_PATH_STYLE:false}
+    public-base-url: ${S3_PUBLIC_BASE_URL:}    # CloudFront address of the public files, no trailing slash

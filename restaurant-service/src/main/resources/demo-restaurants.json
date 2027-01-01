@@ -1,0 +1,228 @@
+[
+  {
+    "phone": "+919000010001",
+    "name": "Kalyani Biryani House",
+    "area": "Benz Circle",
+    "city": "Vijayawada",
+    "latitude": 16.5062,
+    "longitude": 80.648,
+    "landmark": "Opp. Benz Circle flyover",
+    "pincode": "520010",
+    "cuisines": [
+      "Biryani",
+      "Andhra Meals"
+    ],
+    "pureVeg": false,
+    "prepTimeMinutes": 25,
+    "open": true,
+    "menu": [
+      {
+        "name": "Biryanis",
+        "items": [
+          {
+            "name": "Chicken Dum Biryani",
+            "price": "249",
+            "foodType": "NON_VEG",
+            "description": "Slow-cooked with whole spices",
+            "variants": [
+              {
+                "name": "Half",
+                "price": "149"
+              },
+              {
+                "name": "Full",
+                "price": "249"
+              }
+            ]
+          },
+          {
+            "name": "Mutton Biryani",
+            "price": "329",
+            "foodType": "NON_VEG",
+            "description": "Tender mutton, Vijayawada style",
+            "variants": []
+          },
+          {
+            "name": "Vegetable Biryani",
+            "price": "179",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          }
+        ]
+      },
+      {
+        "name": "Starters",
+        "items": [
+          {
+            "name": "Chicken 65",
+            "price": "189",
+            "foodType": "NON_VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Paneer Tikka",
+            "price": "199",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Egg Fried Rice",
+            "price": "129",
+            "foodType": "EGG",
+            "description": null,
+            "variants": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "phone": "+919000010002",
+    "name": "Andhra Meals Mess",
+    "area": "Labbipet",
+    "city": "Vijayawada",
+    "latitude": 16.5097,
+    "longitude": 80.6377,
+    "landmark": "Near Labbipet bus stop",
+    "pincode": "520010",
+    "cuisines": [
+      "Andhra Meals",
+      "Pulihora & Rice"
+    ],
+    "pureVeg": true,
+    "prepTimeMinutes": 20,
+    "open": true,
+    "menu": [
+      {
+        "name": "Meals",
+        "items": [
+          {
+            "name": "Andhra Veg Meals",
+            "price": "150",
+            "foodType": "VEG",
+            "description": "Rice, dal, 3 curries, pickle, curd",
+            "variants": []
+          },
+          {
+            "name": "Mini Meals",
+            "price": "99",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Pulihora",
+            "price": "60",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          }
+        ]
+      },
+      {
+        "name": "Sweets",
+        "items": [
+          {
+            "name": "Pootharekulu",
+            "price": "80",
+            "foodType": "VEG",
+            "description": "Paper-thin sweet from Atreyapuram",
+            "variants": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "phone": "+919000010003",
+    "name": "Vizag Seafood Shack",
+    "area": "Beach Road",
+    "city": "Visakhapatnam",
+    "latitude": 17.7231,
+    "longitude": 83.3012,
+    "landmark": "Opp. RK Beach",
+    "pincode": "530003",
+    "cuisines": [
+      "Seafood"
+    ],
+    "pureVeg": false,
+    "prepTimeMinutes": 30,
+    "open": false,
+    "menu": [
+      {
+        "name": "Fry",
+        "items": [
+          {
+            "name": "Fish Fry",
+            "price": "220",
+            "foodType": "NON_VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Prawns Masala",
+            "price": "320",
+            "foodType": "NON_VEG",
+            "description": null,
+            "variants": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "phone": "+919000010004",
+    "name": "Tiffin Tales",
+    "area": "Tirumala Bypass",
+    "city": "Tirupati",
+    "latitude": 13.6288,
+    "longitude": 79.4192,
+    "landmark": "Near Alipiri gate",
+    "pincode": "517501",
+    "cuisines": [
+      "Tiffins",
+      "South Indian"
+    ],
+    "pureVeg": true,
+    "prepTimeMinutes": 15,
+    "open": true,
+    "menu": [
+      {
+        "name": "Tiffins",
+        "items": [
+          {
+            "name": "Idli (3)",
+            "price": "40",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Masala Dosa",
+            "price": "70",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          },
+          {
+            "name": "Pesarattu",
+            "price": "65",
+            "foodType": "VEG",
+            "description": "Green gram dosa with ginger chutney",
+            "variants": []
+          },
+          {
+            "name": "Upma",
+            "price": "45",
+            "foodType": "VEG",
+            "description": null,
+            "variants": []
+          }
+        ]
+      }
+    ]
+  }
+]

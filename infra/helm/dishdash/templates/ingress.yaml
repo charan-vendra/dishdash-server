@@ -1,0 +1,40 @@
+# EKS Auto Mode turns this into an Application Load Balancer. Only the gateway is public.
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: {{ .Release.Namespace }}-public
+spec:
+  scheme: internet-facing
+  certificateARNs: [{{ required "certificateArn" .Values.certificateArn | quote }}]
+  sslPolicy: ELBSecurityPolicy-TLS13-1-2-2021-06
+  loadBalancerAttributes:
+    - { key: idle_timeout.timeout_seconds, value: '120' }        # sockets are kept alive by a ping every 25 s
+    - { key: routing.http.drop_invalid_header_fields.enabled, value: 'true' }
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: {{ .Release.Namespace }}-public
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters: { apiGroup: eks.amazonaws.com, kind: IngressClassParams, name: {{ .Release.Namespace }}-public }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gateway
+  annotations:
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}, {"HTTPS": 443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: '443'
+    alb.ingress.kubernetes.io/healthcheck-path: /health/live
+    alb.ingress.kubernetes.io/target-group-attributes: deregistration_delay.timeout_seconds=30
+spec:
+  ingressClassName: {{ .Release.Namespace }}-public
+  rules:
+    - host: {{ required "host" .Values.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: gateway-server, port: { name: http } } }

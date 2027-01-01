@@ -1,0 +1,66 @@
+server:
+  port: ${PORT:3000}
+  shutdown: graceful
+spring:
+  application.name: gateway-server
+  lifecycle.timeout-per-shutdown-phase: 25s
+  reactor.context-propagation: auto
+  data.redis:
+    url: ${REDIS_URL:redis://localhost:6379}
+    timeout: 1s
+    connect-timeout: 1s
+  cloud:
+    loadbalancer.cache.ttl: 5s
+    gateway.server.webflux:
+      # ClientRequestFilter writes these headers itself, from what can be trusted.
+      forwarded.enabled: false
+      x-forwarded.enabled: false
+      filter.request-rate-limiter.throw-on-limit: true
+      httpclient:
+        connect-timeout: 2000
+        response-timeout: 30s
+        pool.max-idle-time: 30s
+---
+# Second document: overrides the above with the config server's answer, when there is one.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+eureka:
+  client:
+    enabled: ${EUREKA_ENABLED:true}
+    service-url.defaultZone: ${EUREKA_URL:http://localhost:8070/eureka/}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 10
+management:
+  server.port: ${MANAGEMENT_PORT:9000}            # not reachable from outside: only the main port is published
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.tags.application: gateway-server
+  tracing.sampling.probability: ${TRACING_SAMPLE:1.0}
+  tracing.export.enabled: ${TRACING_ENABLED:false}
+  opentelemetry.tracing.export.otlp.endpoint: ${OTLP_TRACES_URL:http://localhost:4318/v1/traces}
+  otlp.metrics.export.enabled: false
+  logging.export.otlp.enabled: false
+logging.level:
+  root: ${LOG_LEVEL:info}
+  com.netflix: warn
+dishdash.gateway:
+  environment: ${APP_ENV:development}
+  cors-origins: ${CORS_ORIGINS:}                  # comma separated; only browsers need it (the admin dashboard)
+  # How many proxies of ours stand in front (1 behind the AWS load balancer). Their X-Forwarded-* headers are believed;
+  # with 0, anything a client claims about itself is ignored.
+  trusted-proxy-hops: ${TRUSTED_PROXY_HOPS:0}
+  enable-docs: ${ENABLE_DOCS:}                    # empty: everywhere except production
+  swagger-ui-version: "@swagger-ui.version@"
+  realtime-url: ${REALTIME_URL:ws://localhost:9089}
+  # Per client address. Generous, because thousands of phones can share one address on a mobile network; the strict limits
+  # (OTP, sign-in) are in the services.
+  rate-per-second: ${GATEWAY_RATE_PER_SECOND:100}
+  rate-burst: ${GATEWAY_RATE_BURST:300}

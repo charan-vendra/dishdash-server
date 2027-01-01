@@ -1,0 +1,143 @@
+{{- range $name, $service := .Values.services }}
+{{- $ctx := dict "name" $name "service" $service "root" $ }}
+{{- $replicas := $service.replicas | default $.Values.replicas }}
+{{- $probes := $service.probes | default (dict "live" "/health/live" "ready" "/health/ready") }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+data: {{- include "dishdash.env" $ctx | nindent 2 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+spec:
+  revisionHistoryLimit: 5
+  strategy: { rollingUpdate: { maxUnavailable: 0, maxSurge: 1 } }
+  selector:
+    matchLabels: { app.kubernetes.io/name: {{ $name }} }
+  template:
+    metadata:
+      labels: {{- include "dishdash.labels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ printf "%s%s" (include "dishdash.env" $ctx) (include "dishdash.addresses" $) | sha256sum }}
+    spec:
+      serviceAccountName: {{ $name }}
+      terminationGracePeriodSeconds: 50
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app.kubernetes.io/name: {{ $name }} }
+      containers:
+        - name: {{ $name }}
+          image: "{{ $.Values.image.registry }}/{{ $name }}:{{ required "image.tag" $.Values.image.tag }}"
+          envFrom:
+            - configMapRef: { name: {{ $name }} }
+            - secretRef: { name: {{ $name }} }
+            {{- if ne (toString $service.shared) "false" }}
+            - configMapRef: { name: service-addresses }
+            {{- end }}
+          ports:
+            - { name: http, containerPort: 8080 }
+            {{- with $service.metricsPort }}
+            - { name: metrics, containerPort: {{ . }} }
+            {{- end }}
+            {{- range $service.extraPorts }}
+            - { name: port-{{ . }}, containerPort: {{ . }} }
+            {{- end }}
+          # Starting may take two minutes (migrations, a cold node); afterwards, a hung process is restarted within 30 s.
+          startupProbe:
+            httpGet: { path: {{ $probes.live }}, port: http }
+            periodSeconds: 3
+            failureThreshold: 40
+          livenessProbe:
+            httpGet: { path: {{ $probes.live }}, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: { path: {{ $probes.ready }}, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            preStop: { sleep: { seconds: 10 } }     # let the load balancer stop sending first
+          resources: {{- toYaml ($service.resources | default $.Values.resources) | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $name }} }
+  ports:
+    - { name: http, port: 8080, targetPort: http }
+    {{- range $service.extraPorts }}
+    - { name: port-{{ . }}, port: {{ . }}, targetPort: {{ . }} }
+    {{- end }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: {{ $name }} }
+  minReplicas: {{ $replicas.min }}
+  maxReplicas: {{ $replicas.max }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: AverageValue, averageValue: 400m } }
+  behavior:
+    scaleUp: { stabilizationWindowSeconds: 60 }      # a starting JVM is busy; do not mistake that for load
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: {{ $name }} }
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ $name }}
+  labels: {{- include "dishdash.labels" $ctx | nindent 4 }}
+spec:
+  refreshInterval: 15m
+  secretStoreRef: { kind: ClusterSecretStore, name: aws-secrets-manager }
+  target: { name: {{ $name }} }
+  data:
+    {{- range $from, $keys := $service.secrets }}
+    {{- range $keys }}
+    - secretKey: {{ . }}
+      remoteRef: { key: {{ $.Values.aws.secretsPrefix }}/{{ $from }}, property: {{ . }} }
+    {{- end }}
+    {{- end }}
+    {{- with $service.database }}
+    - secretKey: DB_PASSWORD
+      remoteRef: { key: {{ $.Values.aws.secretsPrefix }}/database, property: {{ . }} }
+    {{- end }}
+{{- end }}

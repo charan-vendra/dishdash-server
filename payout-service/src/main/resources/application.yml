@@ -1,0 +1,38 @@
+spring:
+  application.name: payout-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8085}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.function.definition: domainEvents     # listen to the topics below
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+dishdash:
+  database: payout
+  events:
+    topics: dishdash.orders
+  security.public-paths:                      # only names a payout; its real state is read from the provider
+    - /api/v1/payouts/webhook
+  payout:
+    # dev = simulated. manual = payouts wait for an admin to pay by hand and mark them paid. payu = PayU Payouts.
+    provider: ${PAYOUT_PROVIDER:dev}
+    encryption-key: ${DATA_ENCRYPTION_KEY:}   # 32 bytes, base64. Empty: a fixed development key
+    # What DishDash keeps of the food total and of the delivery fee.
+    restaurant-commission-percent: ${RESTAURANT_COMMISSION_PERCENT:10}
+    delivery-commission-percent: ${DELIVERY_COMMISSION_PERCENT:5}
+    # Daily payouts happen once this much (INR) has been earned; smaller balances carry over.
+    min-restaurant: ${PAYOUT_MIN_RESTAURANT:3000}
+    min-delivery: ${PAYOUT_MIN_DELIVERY:500}
+    payu-env: ${PAYU_ENV:test}
+    payu-client-id: ${PAYU_PAYOUT_CLIENT_ID:}
+    payu-client-secret: ${PAYU_PAYOUT_CLIENT_SECRET:}
+    payu-merchant-id: ${PAYU_PAYOUT_MERCHANT_ID:}   # the payout merchant id, NOT the payment merchant key
+    payu-base-url: ${PAYU_PAYOUT_BASE_URL:}
+    payu-token-url: ${PAYU_PAYOUT_TOKEN_URL:}

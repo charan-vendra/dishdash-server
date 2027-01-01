@@ -1,0 +1,42 @@
+spring:
+  application.name: notification-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8087}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.function.definition: domainEvents     # listen to the topics below
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+  mail:                       # only used when EMAIL_PROVIDER=smtp; Amazon SES gives you an SMTP endpoint and credentials
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:587}
+    username: ${SMTP_USERNAME:}
+    password: ${SMTP_PASSWORD:}
+    properties.mail.smtp:
+      auth: true
+      starttls: {enable: true, required: true}
+      connectiontimeout: 5000
+      timeout: 10000
+      writetimeout: 10000
+management.health.mail.enabled: false
+dishdash:
+  database: notification
+  events:
+    topics: dishdash.orders,dishdash.payments
+  notification:
+    sms-provider: ${SMS_PROVIDER:dev}         # dev only logs the code; msg91 sends it
+    msg91-auth-key: ${MSG91_AUTH_KEY:}
+    msg91-otp-template-id: ${MSG91_OTP_TEMPLATE_ID:}
+    msg91-url: ${MSG91_URL:https://control.msg91.com/api/v5/otp}
+    email-provider: ${EMAIL_PROVIDER:dev}     # dev only logs; smtp sends (for example through Amazon SES)
+    email-from: ${EMAIL_FROM:}
+    push-provider: ${PUSH_PROVIDER:dev}       # dev only logs; expo sends
+    expo-access-token: ${EXPO_ACCESS_TOKEN:}
+    expo-url: ${EXPO_PUSH_URL:https://exp.host/--/api/v2/push/send}

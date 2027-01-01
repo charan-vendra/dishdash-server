@@ -1,0 +1,38 @@
+spring:
+  application.name: identity-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8081}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+dishdash:
+  database: identity
+  security.public-paths:
+    - /.well-known/jwks.json
+    - /api/v1/auth/otp/request
+    - /api/v1/auth/otp/verify
+    - /api/v1/auth/refresh
+    - /api/v1/admin/auth/login
+    - /api/v1/admin/auth/password-reset/request
+    - /api/v1/admin/auth/password-reset/confirm
+  identity:
+    jwt-private-key: ${JWT_PRIVATE_KEY:}                # RSA, PKCS#8 PEM. Empty: a throwaway key (development only)
+    otp-secret: ${JWT_ACCESS_SECRET:dev-only-otp-secret-change-me-0123456789}
+    encryption-key: ${DATA_ENCRYPTION_KEY:}             # 32 bytes, base64. Empty: a fixed development key
+    access-ttl-seconds: ${JWT_ACCESS_TTL_SECONDS:900}
+    refresh-ttl-days: ${REFRESH_TOKEN_TTL_DAYS:30}
+    admin-refresh-ttl-hours: ${ADMIN_REFRESH_TTL_HOURS:8}
+    otp-ttl-seconds: ${OTP_TTL_SECONDS:300}
+    otp-max-attempts: ${OTP_MAX_ATTEMPTS:5}
+    admin-web-url: ${ADMIN_WEB_URL:http://localhost:3002}
+    seed-admin-email: ${SEED_ADMIN_EMAIL:}
+    seed-admin-password: ${SEED_ADMIN_PASSWORD:}
+  demo-seed: ${DEMO_SEED:false}

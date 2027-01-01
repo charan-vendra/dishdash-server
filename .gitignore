@@ -1,0 +1,19 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+._*
+.env
+.env.*
+!.env.example
+.uploads/
+.uploads-test/
+node_modules/
+*.log
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log

@@ -1,0 +1,20 @@
+spring:
+  application.name: audit-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8089}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.function.definition: domainEvents     # listen to the topics below
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+dishdash:
+  database: audit
+  events:
+    topics: dishdash.audit,dishdash.identity

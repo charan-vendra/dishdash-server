@@ -1,0 +1,8 @@
+{
+  "name": "dishdash-system-test",
+  "private": true,
+  "type": "module",
+  "description": "Plays a whole order against the running system (docker compose), the way the apps do",
+  "scripts": { "test": "node --test --test-reporter=spec journey.test.mjs" },
+  "dependencies": { "socket.io-client": "4.8.4" }
+}

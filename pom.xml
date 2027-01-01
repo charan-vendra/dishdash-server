@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+  <groupId>in.dishdash</groupId>
+  <artifactId>dishdash-server</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>DishDash server</name>
+  <description>DishDash backend: Spring Boot microservices</description>
+
+  <properties>
+    <java.version>25</java.version>
+    <spring-cloud.version>2026.0.1</spring-cloud.version>
+    <shedlock.version>7.13.0</shedlock.version>
+    <uuid-creator.version>6.1.1</uuid-creator.version>
+    <bouncycastle.version>1.87</bouncycastle.version>
+    <awssdk.version>2.61.10</awssdk.version>
+    <netty-socketio.version>2.0.14</netty-socketio.version>
+    <archunit.version>1.5.1</archunit.version>
+    <wiremock.version>3.13.3</wiremock.version>
+    <swagger-ui.version>5.36.0</swagger-ui.version>
+    <socketio-client.version>2.1.2</socketio-client.version>
+    <jib.version>3.5.4</jib.version>
+    <!-- Where images go: ECR in CI (IMAGE_REGISTRY=<account>.dkr.ecr.ap-south-1.amazonaws.com), "dishdash" locally. -->
+    <image.registry>dishdash</image.registry>
+    <image.tag>local</image.tag>
+    <!-- amd64 or arm64: what the images run on. The `images` profile picks this machine's; CI says arm64 (Graviton). -->
+    <image.arch>amd64</image.arch>
+    <image.base>eclipse-temurin:25-jre-alpine</image.base>
+    <argLine>-XX:+EnableDynamicAgentLoading -Xshare:off</argLine>
+  </properties>
+
+  <modules>
+    <module>dishdash-common</module>
+    <module>config-server</module>
+    <module>eureka-server</module>
+    <module>gateway-server</module>
+    <module>identity-service</module>
+    <module>restaurant-service</module>
+    <module>order-service</module>
+    <module>payment-service</module>
+    <module>payout-service</module>
+    <module>delivery-service</module>
+    <module>notification-service</module>
+    <module>media-service</module>
+    <module>audit-service</module>
+    <module>realtime-service</module>
+  </modules>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency><groupId>org.springframework.cloud</groupId><artifactId>spring-cloud-dependencies</artifactId><version>${spring-cloud.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>net.javacrumbs.shedlock</groupId><artifactId>shedlock-bom</artifactId><version>${shedlock.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>software.amazon.awssdk</groupId><artifactId>bom</artifactId><version>${awssdk.version}</version><type>pom</type><scope>import</scope></dependency>
+      <dependency><groupId>in.dishdash</groupId><artifactId>dishdash-common</artifactId><version>${project.version}</version></dependency>
+      <dependency><groupId>in.dishdash</groupId><artifactId>dishdash-common</artifactId><version>${project.version}</version><type>test-jar</type><scope>test</scope></dependency>
+      <dependency><groupId>com.github.f4b6a3</groupId><artifactId>uuid-creator</artifactId><version>${uuid-creator.version}</version></dependency>
+      <dependency><groupId>org.bouncycastle</groupId><artifactId>bcprov-jdk18on</artifactId><version>${bouncycastle.version}</version></dependency>
+      <dependency><groupId>com.corundumstudio.socketio</groupId><artifactId>netty-socketio</artifactId><version>${netty-socketio.version}</version></dependency>
+      <dependency><groupId>io.socket</groupId><artifactId>socket.io-client</artifactId><version>${socketio-client.version}</version></dependency>
+      <dependency><groupId>org.webjars</groupId><artifactId>swagger-ui</artifactId><version>${swagger-ui.version}</version></dependency>
+      <dependency><groupId>com.tngtech.archunit</groupId><artifactId>archunit-junit5</artifactId><version>${archunit.version}</version></dependency>
+      <dependency><groupId>org.wiremock</groupId><artifactId>wiremock-standalone</artifactId><version>${wiremock.version}</version></dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration>
+            <parameters>true</parameters>
+            <annotationProcessorPaths>
+              <path><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId></path>
+            </annotationProcessorPaths>
+          </configuration>
+        </plugin>
+        <plugin>
+          <groupId>com.google.cloud.tools</groupId>
+          <artifactId>jib-maven-plugin</artifactId>
+          <version>${jib.version}</version>
+          <configuration>
+            <from>
+              <image>${image.base}</image>
+              <platforms><platform><architecture>${image.arch}</architecture><os>linux</os></platform></platforms>
+            </from>
+            <to>
+              <image>${image.registry}/${project.artifactId}</image>
+              <tags><tag>${image.tag}</tag></tags>
+            </to>
+            <container>
+              <user>10001:10001</user>
+              <creationTime>USE_CURRENT_TIMESTAMP</creationTime>
+              <jvmFlags>
+                <jvmFlag>-XX:MaxRAMPercentage=60</jvmFlag>
+                <jvmFlag>-XX:+ExitOnOutOfMemoryError</jvmFlag>
+              </jvmFlags>
+            </container>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+    <plugins>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.14</version>
+        <executions>
+          <execution><goals><goal>prepare-agent</goal></goals><configuration><propertyName>jacocoArgLine</propertyName></configuration></execution>
+          <execution><id>report</id><phase>verify</phase><goals><goal>report</goal></goals></execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- Fast tests only: no Docker needed. *IT.java run in `verify`. -->
+          <argLine>@{jacocoArgLine} ${argLine}</argLine>
+        </configuration>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <argLine>@{jacocoArgLine} ${argLine}</argLine>
+          <classesDirectory>${project.build.outputDirectory}</classesDirectory>
+        </configuration>
+        <executions>
+          <execution><goals><goal>integration-test</goal><goal>verify</goal></goals></execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- ./mvnw package -Pimages -DskipTests           -> images in the local Docker, for docker compose -->
+    <profile>
+      <id>images</id>
+      <properties><image.goal>dockerBuild</image.goal></properties>
+      <build><pluginManagement><plugins><plugin>
+        <groupId>com.google.cloud.tools</groupId><artifactId>jib-maven-plugin</artifactId>
+        <executions><execution><id>image</id><phase>package</phase><goals><goal>${image.goal}</goal></goals></execution></executions>
+      </plugin></plugins></pluginManagement></build>
+    </profile>
+    <!-- CI adds -Dimage.goal=build to push to image.registry instead. -->
+    <profile>
+      <id>arm64</id>
+      <activation><os><arch>aarch64</arch></os></activation>
+      <properties><image.arch>arm64</image.arch></properties>
+    </profile>
+  </profiles>
+</project>

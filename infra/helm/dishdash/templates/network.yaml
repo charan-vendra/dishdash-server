@@ -1,0 +1,20 @@
+# Nothing may talk to the services except each other and Prometheus; the load balancer reaches only the gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: inside-only }
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: gateway-is-public }
+spec:
+  podSelector: { matchLabels: { app.kubernetes.io/name: gateway-server } }
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: 8080 }]

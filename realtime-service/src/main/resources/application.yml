@@ -1,0 +1,30 @@
+spring:
+  application.name: realtime-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8090}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.function.definition: domainEvents     # listen to the topics below
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+  cloud.stream:
+    # Every replica must hear every event, because each one holds different phones: no consumer group, and only what
+    # happens from now on. Missing one is harmless (the apps also poll), so there is nothing to keep or retry.
+    bindings.domainEvents-in-0:
+      group: ""
+      consumer.max-attempts: 1
+    kafka.bindings.domainEvents-in-0.consumer:
+      start-offset: latest
+      enable-dlq: false
+dishdash:
+  events:
+    topics: dishdash.orders,dishdash.payments
+  realtime:
+    socket-port: ${SOCKET_PORT:9089}          # Socket.IO; PORT serves only health and metrics

@@ -1,0 +1,14 @@
+{{/* How the services find each other: Spring's simple discovery client, pointed at the Kubernetes Services. */}}
+{{- define "dishdash.addresses" -}}
+{{- $instances := dict }}
+{{- range $name, $_ := .Values.services }}
+{{- $_ := set $instances $name (list (dict "uri" (printf "http://%s:8080" $name))) }}
+{{- end }}
+{{- dict "spring" (dict "cloud" (dict "discovery" (dict "client" (dict "simple" (dict "instances" $instances))))) | toJson }}
+{{- end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: service-addresses
+data:
+  SPRING_APPLICATION_JSON: {{ include "dishdash.addresses" . | quote }}

@@ -1,0 +1,49 @@
+name: Deploy
+# Called by CI. Run it by hand with an older commit to go back to that version.
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      commit: { type: string, required: true }
+  workflow_dispatch:
+    inputs:
+      environment: { type: choice, options: [staging, production], required: true }
+      commit: { type: string, required: true, description: The full commit id whose images to run }
+
+permissions: { contents: read, id-token: write }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: ${{ inputs.environment }} # production: waits here for approval
+    concurrency: { group: 'deploy-${{ inputs.environment }}', cancel-in-progress: false }
+    env:
+      ENVIRONMENT: ${{ inputs.environment }}
+      COMMIT: ${{ inputs.commit }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: '${{ inputs.commit }}' }
+      - uses: azure/setup-helm@v5
+        with: { version: v3.19.0 }
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ap-south-1
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/dishdash-github-deploy-${{ inputs.environment }}
+      - run: aws eks update-kubeconfig --name "dishdash-$ENVIRONMENT"
+      # Terraform left the addresses of this environment here.
+      - run: >-
+          aws ssm get-parameter --name "/dishdash/$ENVIRONMENT/helm-values" --query Parameter.Value --output text
+          > "$RUNNER_TEMP/environment.yaml"
+      # New pods must be ready before old ones stop; if that fails, --atomic puts the previous version back.
+      - run: >-
+          helm upgrade dishdash infra/helm/dishdash --install --atomic --timeout 15m --namespace dishdash --create-namespace
+          -f "infra/helm/dishdash/values-$ENVIRONMENT.yaml" -f "$RUNNER_TEMP/environment.yaml" --set-string "image.tag=$COMMIT"
+      - if: failure()
+        run: |
+          kubectl -n dishdash get pods
+          kubectl -n dishdash get events --sort-by=.lastTimestamp | tail -40
+      - name: Does it answer?
+        run: |
+          host=$(kubectl -n dishdash get ingress gateway -o jsonpath='{.spec.rules[0].host}')
+          curl --fail --silent --show-error --retry 20 --retry-delay 15 --retry-all-errors "https://$host/health/ready"

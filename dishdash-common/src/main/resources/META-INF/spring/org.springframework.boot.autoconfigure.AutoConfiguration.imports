@@ -1,0 +1,4 @@
+in.dishdash.common.config.WebAutoConfiguration
+in.dishdash.common.config.SecurityAutoConfiguration
+in.dishdash.common.config.ClientsAutoConfiguration
+in.dishdash.common.config.EventsAutoConfiguration

@@ -1,0 +1,5 @@
+# For every service, in every environment. A value here beats the one inside the service; an environment variable of the
+# same name beats both. Change log levels and POST /actuator/busrefresh to any service to apply them without a restart;
+# everything else needs one.
+logging.level:
+  in.dishdash: info

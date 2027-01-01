@@ -1,0 +1,19 @@
+{{- if .Values.monitoring.enabled }}
+{{- range $name, $service := .Values.services }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $name }}
+spec:
+  selector: { matchLabels: { app.kubernetes.io/name: {{ $name }} } }
+  podMetricsEndpoints:
+    - { port: {{ ternary "metrics" "http" (hasKey $service "metricsPort") }}, path: /actuator/prometheus, interval: 30s }
+{{- end }}
+---
+# The same rules as the local Prometheus (infra/observability/alerts.yml), where "up" has another job name.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: { name: dishdash }
+spec: {{- .Files.Get "alerts.yml" | replace "job=\"services\"" (printf "namespace=\"%s\"" .Release.Namespace) | nindent 2 }}
+{{- end }}

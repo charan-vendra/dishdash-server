@@ -1,0 +1,24 @@
+server:
+  port: ${PORT:8071}
+  shutdown: graceful
+spring:
+  application.name: config-server
+  # native: the files in this project. git: a repository (SPRING_PROFILES_ACTIVE=git and CONFIG_GIT_URI).
+  profiles.active: ${SPRING_PROFILES_ACTIVE:native}
+  cloud.config.server:
+    native.search-locations: classpath:/config
+    git:
+      uri: ${CONFIG_GIT_URI:}
+      search-paths: ${CONFIG_GIT_PATH:}
+      default-label: ${CONFIG_GIT_BRANCH:main}
+      username: ${CONFIG_GIT_USERNAME:}
+      password: ${CONFIG_GIT_TOKEN:}
+      clone-on-start: true
+      timeout: 10
+  security.user:
+    name: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+management:
+  endpoints.web.exposure.include: health,prometheus
+  endpoint.health.probes.enabled: true
+  metrics.tags.application: config-server

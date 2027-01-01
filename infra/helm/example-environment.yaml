@@ -1,0 +1,5 @@
+# Made-up addresses, so that the chart can be checked without an environment.
+image: { registry: 1.dkr.ecr.ap-south-1.amazonaws.com/dishdash, tag: abc }
+host: api.example.com
+certificateArn: arn:aws:acm:ap-south-1:1:certificate/x
+aws: { secretsPrefix: dishdash/test, databaseHost: db, kafkaBrokers: 'b-1:9094,b-2:9094', filesBucket: b, filesPublicUrl: https://f }

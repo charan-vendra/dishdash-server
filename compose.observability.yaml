@@ -1,0 +1,33 @@
+# Metrics, logs and traces in one Grafana (http://localhost:3001, no sign-in). Use together with compose.yaml:
+#   TRACING_ENABLED=true docker compose -f compose.yaml -f compose.observability.yaml up -d --wait
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.retention.time=2d', '--web.enable-remote-write-receiver']
+    volumes: ['./infra/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro', './infra/observability/alerts.yml:/etc/prometheus/alerts.yml:ro']
+    ports: ['9091:9090']
+    mem_limit: 300m
+  loki:
+    image: grafana/loki:3.7.11
+    mem_limit: 300m
+  tempo:
+    image: grafana/tempo:3.1.2
+    command: ['-config.file=/etc/tempo.yml']
+    volumes: ['./infra/observability/tempo.yml:/etc/tempo.yml:ro']
+    mem_limit: 300m
+  alloy: # reads every container's log and sends it to Loki
+    image: grafana/alloy:v1.23.0
+    command: ['run', '/etc/alloy/config.alloy']
+    volumes:
+      - ./infra/observability/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    mem_limit: 250m
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: 'true', GF_AUTH_ANONYMOUS_ORG_ROLE: Admin, GF_AUTH_DISABLE_LOGIN_FORM: 'true' }
+    volumes:
+      - ./infra/observability/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+      - ./infra/observability/dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./infra/observability/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ['3001:3000']
+    mem_limit: 300m

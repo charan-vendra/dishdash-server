@@ -1,0 +1,53 @@
+{{/* Creates a database and a user for each service that does not have one yet. Runs on every deploy; safe to repeat. */}}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: database-admin
+spec:
+  refreshInterval: 15m
+  secretStoreRef: { kind: ClusterSecretStore, name: aws-secrets-manager }
+  target: { name: database-admin }
+  dataFrom:
+    - extract: { key: {{ .Values.aws.secretsPrefix }}/database }
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: create-databases-{{ .Release.Revision }}
+  labels: { app.kubernetes.io/name: create-databases, app.kubernetes.io/part-of: dishdash }
+spec:
+  backoffLimit: 10
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: create-databases, app.kubernetes.io/part-of: dishdash }
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: psql
+          image: public.ecr.aws/docker/library/postgres:17-alpine
+          env:
+            - { name: PGHOST, value: {{ .Values.aws.databaseHost | quote }} }
+            - { name: PGSSLMODE, value: require }
+            - { name: PGDATABASE, value: postgres }
+            - { name: PGUSER, valueFrom: { secretKeyRef: { name: database-admin, key: admin_username } } }
+            - { name: PGPASSWORD, valueFrom: { secretKeyRef: { name: database-admin, key: admin_password } } }
+          envFrom: [{ secretRef: { name: database-admin }, prefix: PASSWORD_ }]
+          command:
+            - sh
+            - -euc
+            - |
+              for db in {{ range .Values.services }}{{ with .database }}{{ . }} {{ end }}{{ end }}; do
+                eval "password=\$PASSWORD_$db"
+                psql -v ON_ERROR_STOP=1 -qX -v db="$db" -v password="$password" <<'SQL'
+              SELECT format('CREATE ROLE %I LOGIN', :'db') WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = :'db') \gexec
+              ALTER ROLE :"db" PASSWORD :'password';
+              GRANT :"db" TO CURRENT_USER;
+              SELECT format('CREATE DATABASE %I OWNER %I', :'db', :'db') WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'db') \gexec
+              REVOKE ALL ON DATABASE :"db" FROM PUBLIC;
+              SQL
+              done
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 128Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }

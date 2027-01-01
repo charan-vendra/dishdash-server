@@ -1,0 +1,15 @@
+# Real providers only: with APP_ENV=production a service refuses to start with a simulated one.
+monitoring: { enabled: true }
+services:
+  gateway-server:
+    env: { CORS_ORIGINS: '' }            # https://admin.example.com
+  identity-service:
+    env: { ADMIN_WEB_URL: '' }           # https://admin.example.com
+  payment-service:
+    env: { PAYMENT_PROVIDER: payu, PAYU_ENV: production }
+  payout-service:
+    env: { PAYOUT_PROVIDER: manual }     # payu once PayU Payouts is approved
+  notification-service:
+    env: { SMS_PROVIDER: msg91, PUSH_PROVIDER: expo, EMAIL_PROVIDER: smtp, SMTP_HOST: email-smtp.ap-south-1.amazonaws.com, EMAIL_FROM: '' }
+  media-service:
+    env: { STORAGE_PROVIDER: s3 }

@@ -1,0 +1,32 @@
+spring:
+  application.name: payment-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8084}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  cloud.function.definition: domainEvents     # listen to the topics below
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+dishdash:
+  database: payment
+  events:
+    topics: dishdash.orders
+  security.public-paths:                      # the gateway's callback is protected by its signature
+    - /api/v1/payments/webhook
+    - /api/v1/payments/return
+  payment:
+    provider: ${PAYMENT_PROVIDER:dev}         # dev simulates the gateway (no money moves); payu is the real one
+    payu-env: ${PAYU_ENV:test}                # test = PayU's sandbox, production = the live gateway
+    payu-key: ${PAYU_MERCHANT_KEY:}
+    payu-salt: ${PAYU_MERCHANT_SALT:}
+    payu-payment-url: ${PAYU_PAYMENT_URL:}    # only if PayU gives you other addresses than the documented ones
+    payu-verify-url: ${PAYU_VERIFY_URL:}
+    public-api-url: ${PUBLIC_API_URL:}        # the public https address of the API, as PayU sees it
+    placeholder-email-domain: ${PAYMENT_PLACEHOLDER_EMAIL_DOMAIN:customers.dishdash.in}

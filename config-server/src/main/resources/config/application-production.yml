@@ -1,0 +1,4 @@
+# With SPRING_PROFILES_ACTIVE=production.
+logging.structured.format.console: ecs          # one JSON object per line, for Loki and CloudWatch
+management.tracing.sampling.probability: 0.1
+springdoc.api-docs.enabled: false

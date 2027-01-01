@@ -1,0 +1,9 @@
+# Simulated SMS, payments and payouts: nothing is sent and no money moves. Files do go to S3.
+replicas: { min: 1, max: 2 }
+monitoring: { enabled: true }
+env: { ALLOW_DEV_ADAPTERS: 'true' }
+services:
+  gateway-server:
+    env: { CORS_ORIGINS: '', ENABLE_DOCS: 'true' }
+  media-service:
+    env: { STORAGE_PROVIDER: s3 }

@@ -1,0 +1,17 @@
+server:
+  port: ${PORT:8070}
+  shutdown: graceful
+spring.application.name: eureka-server
+eureka:
+  instance.hostname: localhost           # so that it recognises the address below as itself, not as a second server
+  client:
+    service-url.defaultZone: http://localhost:${server.port}/eureka/
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    enable-self-preservation: false      # a stopped service should disappear quickly
+    eviction-interval-timer-in-ms: 5000
+    response-cache-update-interval-ms: 3000
+management:
+  endpoints.web.exposure.include: health
+  endpoint.health.probes.enabled: true

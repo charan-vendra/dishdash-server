@@ -1,0 +1,19 @@
+spring:
+  application.name: order-service
+  config.import: classpath:dishdash-common.yml
+server.port: ${PORT:8083}
+---
+# Second document: overrides the shared defaults; the config server then overrides both.
+spring:
+  config.import: optional:configserver:${CONFIG_SERVER_URL:http://localhost:8071}
+  # Must be in this same document: what is imported above is not known yet when the server is first asked.
+  cloud.config:
+    username: ${CONFIG_SERVER_USERNAME:dishdash}
+    password: ${CONFIG_SERVER_PASSWORD:dev-only-config-password}
+    fail-fast: ${CONFIG_FAIL_FAST:false}
+    request-connect-timeout: 2000
+    request-read-timeout: 5000
+  jpa.properties.hibernate.default_batch_fetch_size: 100
+dishdash:
+  database: orders
+  orders.cash-on-delivery-enabled: ${CASH_ON_DELIVERY_ENABLED:false}

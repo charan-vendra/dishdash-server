@@ -1,0 +1,116 @@
+name: CI
+# Every pull request is tested. What lands on main is also built into images, put on staging, and then waits for a person
+# to approve production (GitHub > Settings > Environments > production > Required reviewers).
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      # Unit, architecture and integration tests. The latter start real PostgreSQL, Redis and Kafka (Testcontainers).
+      - run: ./mvnw -B -ntp verify
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            */target/surefire-reports/*.txt
+            */target/failsafe-reports/*.txt
+            */target/site/jacoco/
+
+  infrastructure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
+        with: { terraform_version: 1.17.3 }
+      - run: terraform fmt -check -recursive
+        working-directory: infra/terraform
+      - run: |
+          for dir in account environment cluster; do
+            terraform -chdir=infra/terraform/$dir init -backend=false -input=false
+            terraform -chdir=infra/terraform/$dir validate
+          done
+      - uses: azure/setup-helm@v5
+        with: { version: v3.19.0 }
+      - run: |
+          for env in staging production; do
+            helm lint infra/helm/dishdash --strict -f infra/helm/dishdash/values-$env.yaml -f infra/helm/example-environment.yaml
+          done
+
+  # The real images, together, playing whole orders through the gateway.
+  system:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: system-test/package-lock.json }
+      - run: ./mvnw -B -ntp package -Pimages -DskipTests
+      - run: docker compose up -d --wait --wait-timeout 300
+      - run: npm ci && npm test
+        working-directory: system-test
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 200
+
+  images:
+    needs: [test, infrastructure, system]
+    # Nothing is published until the repository variable AWS_ACCOUNT_ID is set.
+    if: github.event_name == 'push' && vars.AWS_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read, id-token: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 25, cache: maven }
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-region: ap-south-1
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/dishdash-github-images
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      # skipExistingImages: a tag can never be overwritten, so running this job again must not try to.
+      - run: >-
+          ./mvnw -B -ntp package -Pimages -DskipTests -pl '!eureka-server'
+          -Dimage.goal=build -Djib.skipExistingImages=true
+          -Dimage.registry=${{ steps.ecr.outputs.registry }}/dishdash -Dimage.tag=${{ github.sha }}
+      # Java libraries are watched by Dependabot; this looks at the operating system inside the images.
+      - name: No critical vulnerabilities in the images
+        run: |
+          for pom in *-service/pom.xml config-server/pom.xml gateway-server/pom.xml; do
+            image=(--repository-name "dishdash/$(dirname "$pom")" --image-id "imageTag=$GITHUB_SHA")
+            aws ecr wait image-scan-complete "${image[@]}"
+            critical=$(aws ecr describe-image-scan-findings "${image[@]}" \
+              --query imageScanFindings.findingSeverityCounts.CRITICAL --output text)
+            echo "$(dirname "$pom"): critical: $critical"
+            [ "$critical" = None ] || failed=1
+          done
+          [ -z "${failed:-}" ]
+
+  staging:
+    needs: images
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: staging, commit: '${{ github.sha }}' }
+
+  production:
+    needs: staging
+    permissions: { contents: read, id-token: write }
+    uses: ./.github/workflows/deploy.yml
+    with: { environment: production, commit: '${{ github.sha }}' }
